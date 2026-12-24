@@ -1,6 +1,6 @@
 id=minifire_compat_zygisk
 name=迷枪苹果区兼容 · 单入口 Hook
-version=2.1.4-apple-1.0.82
-versionCode=2140
+version=2.1.5-apple-1.83.0
+versionCode=2150
 author=Minifire Compat
-description=Root 管理器控制；Zygisk Next 加载；登录声明对齐苹果区 1.0.82。
+description=Root 管理器控制；Zygisk Next 加载；登录声明对齐苹果区 1.83.0。
