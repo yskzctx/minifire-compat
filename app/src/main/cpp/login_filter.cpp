@@ -22,14 +22,21 @@ int raw_version(const LuaApi& api, lua_State* state, const char* key) {
     if (api.type(state, -1) == string_type) {
         std::size_t size = 0;
         const char* text = api.tolstring(state, -1, &size);
-        if (text && size == 6) {
+        // The Android client receives updates as cloud patches, so its runtime
+        // version can differ from every value seen at build time. Accept any
+        // well-formed dotted triple and normalize it to the Apple target.
+        if (text && size >= 5 && size <= 16) {
             const std::string_view value(text, size);
-            if (value == "1.0.77") version = 1;
-            else if (value == "1.0.78") version = 2;
-            else if (value == "1.0.79") version = 3;
-            else if (value == "1.0.81") version = 4;
-            else if (value == "1.0.82") version = 5;
-            else if (value == "1.83.0") version = 6;
+            int parts = 0; std::size_t digits = 0; bool valid = true;
+            for (char c : value) {
+                if (c == '.') {
+                    if (digits == 0 || parts == 2) { valid = false; break; }
+                    ++parts; digits = 0;
+                } else if (c >= '0' && c <= '9') {
+                    ++digits;
+                } else { valid = false; break; }
+            }
+            if (valid && parts == 2 && digits > 0) version = 1;
         }
     }
     api.settop(state, -2);

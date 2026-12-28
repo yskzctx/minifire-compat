@@ -6,6 +6,9 @@ read_target || { printf 'target_config_invalid\n'; exit 1; }
 registered(){
     awk -v wanted="$1" '$1==wanted && $2 ~ /^[0-9]+$/ && $2>=10000 {found=1} END{exit !found}' /data/system/packages.list
 }
+complete_events(){
+    awk 'index($0,"{") && $0 !~ /}[[:space:]]*$/ {next} {print}'
+}
 save_flag(){
     # The module maps this inode read-only. Never rename/truncate it while games run.
     printf '%s' "$1" | dd of="$MODDIR/game_enabled" bs=1 count=1 conv=notrunc 2>/dev/null || return 1
@@ -36,8 +39,8 @@ case "$1" in
         case "$pid" in ''|*[!0-9]*) ;; *)
             stage=module_not_observed
             audit_stages='"stage":"(encoder_mapping_permissions|trampoline_mapping_permissions|mapping_audit_unavailable|writable_executable_mapping_observed|worker_completed|hook_install_timing|file_backed_trampoline_selected|entry_rollback_completed)"'
-            line=$(grep -F "\"pid\":$pid," "$STATE/hooks.jsonl" 2>/dev/null | grep -Ev "$audit_stages" | tail -n 1)
-            collected=$(grep -F "\"pid\":$pid," "$STATE/system-module.log" 2>/dev/null | grep -Ev "$audit_stages" | tail -n 1)
+            line=$(grep -F "\"pid\":$pid," "$STATE/hooks.jsonl" 2>/dev/null | complete_events | grep -Ev "$audit_stages" | tail -n 1)
+            collected=$(grep -F "\"pid\":$pid," "$STATE/system-module.log" 2>/dev/null | complete_events | grep -Ev "$audit_stages" | tail -n 1)
             [ -z "$collected" ] || line=$collected
             case "$line" in
                 *'"stage":"terminal_login_rewritten"'*|*'"stage":"lobby_login_rewritten"'*) stage=login_rewritten;;
@@ -55,7 +58,10 @@ case "$1" in
     printf '[module]\n'; cat "$MODDIR/module.prop"
     printf '\n[module status]\n'; sh "$MODDIR/control.sh" status
     printf '\n[loader environment]\n'
-    if [ -f "$MODDIR/zygisk/arm64-v8a.so" ]; then printf 'arm64_payload=present\n'; else printf 'arm64_payload=missing\n'; fi
+    if [ -f "$MODDIR/zygisk/arm64-v8a.so" ]; then
+        printf 'arm64_payload=present\npayload_sha256='
+        sha256sum "$MODDIR/zygisk/arm64-v8a.so" | awk '{print $1}'
+    else printf 'arm64_payload=missing\npayload_sha256=unavailable\n'; fi
     for marker in disable remove; do if [ -f "$MODDIR/$marker" ]; then printf '%s=present\n' "$marker"; fi; done
     for prop in ro.product.cpu.abi ro.zygote; do printf '%s=' "$prop"; getprop "$prop" 2>/dev/null || :; done
     game_pid=$(pidof "$GAME" 2>/dev/null | awk '{print $1}')
@@ -67,7 +73,11 @@ case "$1" in
         fi
     done
     for file in migration.txt boot.txt collector-error.txt hooks.jsonl system-module.log.2 system-module.log.1 system-module.log; do
-        if [ -f "$STATE/$file" ]; then printf '\n[%s]\n' "$file"; tail -n 1500 "$STATE/$file"; fi
+        if [ -f "$STATE/$file" ]; then
+            printf '\n[%s]\n' "$file"
+            case "$file" in hooks.jsonl|system-module.log*) tail -n 1500 "$STATE/$file" | complete_events;;
+                *) tail -n 1500 "$STATE/$file";; esac
+        fi
     done
     if [ -f "$STATE/hooks.jsonl" ] && [ "$(wc -c < "$STATE/hooks.jsonl")" -ge 1048576 ]; then
         printf '\n[file log limit]\nPrivate append log reached 1 MiB; use the rotating system-module log below.\n'

@@ -103,11 +103,19 @@ check('cached compatible versions normalize before automatic relogin', function(
         assert(decoded.OpenID=='LOCAL-FIXTURE' and decoded.OpenToken=='NOT-A-REAL-TOKEN')
     end
 end)
-check('unrecognised versions cause no partial platform change', function()
-    for _,versions in ipairs({{'1.0.76','1.0.76'},{42,'1.0.77'},{'1.0.77',false}}) do
+check('unrecognised version shapes cause no partial platform change', function()
+    for _,versions in ipairs({{42,'1.0.77'},{'1.0.77',false},{'1.0.77',nil},{'1.0','1.0.77'},{'1..0','1.0.77'},{'x.y.z','1.0.77'}}) do
         local data=request(); data.Version=versions[1]; data.VersionName=versions[2]
         apply('md.ApiLoginRequest',data,5)
         assert(data.PhoneOs==1 and data.ChannelID==23 and data.Version==versions[1] and data.VersionName==versions[2])
+    end
+end)
+check('older well-formed versions normalize like any other release', function()
+    for _,versions in ipairs({{'1.0.76','1.0.76'},{'1.0.77','1.0.77'},{'1.0.82','1.0.82'},{'1.83.0','1.83.0'}}) do
+        local data=request(); data.Version=versions[1]; data.VersionName=versions[2]; data.PackageName='com.miniworldroyale.sparkgame'
+        apply('md.ApiLoginRequest',data,5)
+        assert(data.PhoneOs==2 and data.ChannelID==888)
+        assert(data.Version=='1.83.0' and data.VersionName=='1.83.0')
     end
 end)
 check('version profile rejects unexpected platform or channel without version changes', function()
@@ -163,5 +171,27 @@ check('current cached login can mix 1.0.79 and installed 1.0.77', function()
     apply('md.ApiLoginRequest',data,5)
     assert(data.PhoneOs==2 and data.Version=='1.83.0' and data.VersionName=='1.83.0')
     assert(data.OpenToken=='NOT-A-REAL-TOKEN')
+end)
+check('cloud-patched client versions are accepted by shape', function()
+    for _,versions in ipairs({{'1.83.1','1.83.0'},{'1.84.0','1.83.0'},{'1.83.0','1.84.2'},{'10.0.0','1.83.0'}}) do
+        local data=request(); data.Version=versions[1]; data.VersionName=versions[2]; data.PackageName='com.miniworldroyale.sparkgame'
+        apply('md.ApiLoginRequest',data,5)
+        assert(data.PhoneOs==2 and data.ChannelID==888)
+        assert(data.Version=='1.83.0' and data.VersionName=='1.83.0')
+        assert(data.OpenID=='LOCAL-FIXTURE' and data.OpenToken=='NOT-A-REAL-TOKEN')
+    end
+end)
+check('lobby accepts cloud-patched version', function()
+    local data={Phone_Os=1,Version='1.84.0',Token='LOCAL-FIXTURE-TOKEN'}; apply('md.Login',data,5)
+    local decoded=assert(pb.decode('md.Login',pb.encode('md.Login',data)))
+    assert(decoded.Phone_Os==2 and decoded.ChannelID==888 and decoded.Version=='1.83.0')
+    assert(decoded.Token=='LOCAL-FIXTURE-TOKEN')
+end)
+check('malformed version shapes still cause no partial platform change', function()
+    for _,versions in ipairs({{'1.83','1.83.0'},{'','1.83.0'},{'1.83.0','1.83'},{'1.83.0',''},{'1.a.0','1.83.0'},{'1.83.0.1','1.83.0'},{'1.83.0','1..0'}}) do
+        local data=request(); data.Version=versions[1]; data.VersionName=versions[2]; data.PackageName='com.miniworldroyale.sparkgame'
+        apply('md.ApiLoginRequest',data,5)
+        assert(data.PhoneOs==1 and data.ChannelID==23 and data.Version==versions[1] and data.VersionName==versions[2])
+    end
 end)
 return cases

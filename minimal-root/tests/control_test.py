@@ -45,6 +45,21 @@ class ControlTests(unittest.TestCase):
         first=self.call('logs').stdout;second=self.call('logs').stdout
         self.assertIn('terminal_login_rewritten',first);self.assertIn('terminal_login_rewritten',second)
         self.assertIn('fixture_module_system_log',first)
+    def test_exported_logs_skip_incomplete_native_event(self):
+        import hashlib
+        payload=self.dir/"zygisk/arm64-v8a.so"
+        payload.parent.mkdir()
+        payload.write_bytes(b"synthetic-payload-for-diagnostic-test")
+        self.call("game","1")
+        (self.dir/'state/system-module.log').write_text(
+            '{"pid":16585,"stage":"hook_installed"}\n'
+            '{"pid":16585,"stage":"target_selected"',encoding='utf8')
+        output=self.call('logs').stdout
+        self.assertIn('hook_installed',output)
+        self.assertNotIn('target_selected',output)
+        self.assertIn('payload_sha256=',output)
+        self.assertIn("payload_sha256="+hashlib.sha256(payload.read_bytes()).hexdigest(),output)
+        self.assertIn("stage=hook_installed",self.call("status").stdout)
     def test_root_collector_fallback_and_failure_stages(self):
         self.call('game','1')
         (self.dir/'state/hooks.jsonl').write_text('{"pid":16585,"stage":"target_selected"}\n')

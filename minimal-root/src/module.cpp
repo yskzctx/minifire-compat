@@ -137,7 +137,10 @@ int inspect_image(dl_phdr_info* image,std::size_t,void* output) {
     mf_encode_resume=image->dlpi_addr+encode_rva+16;
     encoder.store(mf_encode_original,std::memory_order_release);
     const auto started=monotonic_micros();
-    const long page_size=sysconf(_SC_PAGESIZE);
+    // getpagesize() is a libc constant accessor; sysconf(_SC_PAGESIZE) can reach
+    // through the PLT and fault inside the Zygisk trampoline thread before the
+    // dynamic linker has finished relocating this library.
+    const long page_size=getpagesize();
     PatchResult result;
     if(page_size>0) result=install_fixed_patch(at<void*>(image,encode_rva),reinterpret_cast<std::uintptr_t>(encode_replacement),
         encode_prefix,sizeof(encode_prefix),static_cast<std::size_t>(page_size),PatchOps{

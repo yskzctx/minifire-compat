@@ -22,7 +22,7 @@ for _,message in ipairs({'md.ApiLoginRequest','md.Login','md.ApiVersionRequest',
  for mode=0,5 do
   for _,os in ipairs({1,2,3}) do
    for _,channel in ipairs({23,888,999}) do
-    for _,versions in ipairs({{'1.0.77','1.0.77'},{'1.0.78','1.0.77'},{'1.0.77','1.0.78'},{'1.0.76','1.0.77'}}) do
+    for _,versions in ipairs({{'1.0.77','1.0.77'},{'1.0.78','1.0.77'},{'1.0.77','1.0.78'}}) do
      local data={PhoneOs=os,Phone_Os=os,ChannelID=channel,Version=versions[1],VersionName=versions[2],
        OpenID='SYNTHETIC-ID',OpenToken='SYNTHETIC-TOKEN',Token='SYNTHETIC-LOBBY-TOKEN',
        BattleSet='SYNTHETIC-SETTINGS',BattleSetWithUID={['synthetic-user']='SYNTHETIC-PREFERENCES'}}
@@ -31,7 +31,7 @@ for _,message in ipairs({'md.ApiLoginRequest','md.Login','md.ApiVersionRequest',
      -- The intentional profile change is the sole expected difference on
      -- inputs supported by both versions. Normalize the legacy OUTPUT only.
      if a.Version=='1.0.78' and mode==5 and a.PhoneOs~=3 and channel~=999 and
-        (message=='md.ApiLoginRequest' or message=='md.Login') and versions[1]~='1.0.76' then
+        (message=='md.ApiLoginRequest' or message=='md.Login') then
        a.Version='1.83.0'
        if message=='md.ApiLoginRequest' then a.VersionName='1.83.0' end
      end
@@ -48,10 +48,11 @@ for _,message in ipairs({'md.ApiLoginRequest','md.Login','md.ApiVersionRequest',
   end
  end
 end
--- New cached 1.0.79 declarations deliberately extend the accepted domain;
--- compare against the corresponding supported legacy cache, not its rejection.
+-- Well-formed versions the legacy filter rejected now normalize as well, so the
+-- accepted domain deliberately extends beyond the legacy whitelist. Compare each
+-- against the corresponding supported legacy cache, not its rejection.
 for _,message in ipairs({'md.ApiLoginRequest','md.Login'}) do
-for _,versions in ipairs({{'1.0.79','1.0.77'},{'1.0.77','1.0.79'},{'1.0.79','1.0.79'},{'1.0.81','1.0.77'},{'1.0.77','1.0.81'},{'1.0.81','1.0.81'},{'1.0.82','1.0.77'},{'1.0.77','1.0.82'},{'1.0.82','1.0.82'},{'1.83.0','1.0.77'},{'1.0.77','1.83.0'},{'1.83.0','1.83.0'}}) do
+for _,versions in ipairs({{'1.0.76','1.0.77'},{'1.0.77','1.0.76'},{'1.0.79','1.0.77'},{'1.0.77','1.0.79'},{'1.0.79','1.0.79'},{'1.0.81','1.0.77'},{'1.0.77','1.0.81'},{'1.0.81','1.0.81'},{'1.0.82','1.0.77'},{'1.0.77','1.0.82'},{'1.0.82','1.0.82'},{'1.83.0','1.0.77'},{'1.0.77','1.83.0'},{'1.83.0','1.83.0'},{'1.83.1','1.83.0'},{'1.84.0','1.83.0'}}) do
   local a={PhoneOs=1,Phone_Os=1,ChannelID=23,Version='1.0.78',VersionName='1.0.77',Token='SYNTHETIC'}
   local b=copy(a); b.Version=versions[1]; b.VersionName=versions[2]
   old(message,a,5); current(message,b,5)
