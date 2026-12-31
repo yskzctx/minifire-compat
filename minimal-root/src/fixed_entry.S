@@ -16,4 +16,12 @@ mf_encode_original:
     ldr x17,[x17,:lo12:mf_encode_resume]
     br x17
 .size mf_encode_original,.-mf_encode_original
+.p2align 4
+.global mf_tp_original
+.hidden mf_tp_original
+.type mf_tp_original,%function
+mf_tp_original:
+    mov w0, wzr
+    ret
+.size mf_tp_original,.-mf_tp_original
 .section .note.GNU-stack,"",%progbits

@@ -19,7 +19,7 @@ inline PatchResult install_fixed_patch(void* target,std::uintptr_t replacement,
         const unsigned char* expected,std::size_t expected_size,std::size_t page_size,PatchOps ops) {
     PatchResult result;
     const auto address=reinterpret_cast<std::uintptr_t>(target);
-    if(!address || address%16 || !replacement || replacement%4 || !expected || expected_size!=32 ||
+    if(!address || address%4 || !replacement || replacement%4 || !expected || expected_size!=32 ||
         page_size<4096 || (page_size&(page_size-1)) || !ops.protect || !ops.flush) return result;
     if(std::memcmp(target,expected,expected_size)!=0) {result.stage=PatchStage::UnexpectedPrefix;return result;}
     const auto page=address&~(static_cast<std::uintptr_t>(page_size)-1);

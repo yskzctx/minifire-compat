@@ -25,9 +25,12 @@
 extern "C" {
     __attribute__((visibility("hidden"))) std::uintptr_t mf_encode_resume=0;
     __attribute__((visibility("hidden"))) int mf_encode_original(lua_State*);
+    __attribute__((visibility("hidden"))) int mf_tp_original();
 }
 namespace {
 constexpr const char* module_dir="/data/adb/modules/minifire_compat_zygisk";
+constexpr std::uintptr_t tp_detect_rva=0x410f04;
+constexpr unsigned char tp_detect_prefix[32]={0xfd,0x7b,0x01,0xa9,0xfd,0x43,0x00,0x91,0xff,0x83,0x1a,0xd1,0x48,0xd0,0x3b,0xd5,0x08,0x15,0x40,0xf9,0xa8,0x83,0x1e,0xf8,0xe0,0x7f,0x00,0xf9,0xe1,0xe7,0x01,0xf9};
 bool enabled_snapshot=false;
 LuaApi lua{};
 std::atomic<LuaCFunction> encoder{nullptr};
@@ -155,6 +158,25 @@ int inspect_image(dl_phdr_info* image,std::size_t,void* output) {
     if(result.installed) {event("file_backed_trampoline_selected");audit_mappings(image->dlpi_addr+encode_rva,reinterpret_cast<std::uintptr_t>(trampoline));}
     return 1;
 }
+int inspect_tp_image(dl_phdr_info* image,std::size_t,void* output) {
+    const auto name=std::string_view(image->dlpi_name?image->dlpi_name:"");
+    constexpr auto suffix=std::string_view("libtersafe2.so");
+    if(name!=suffix && !(name.size()>suffix.size() && name[name.size()-suffix.size()-1]=='/' && name.substr(name.size()-suffix.size())==suffix)) return 0;
+    auto& found=*static_cast<bool*>(output); found=true;
+    event("tp_library_found");
+    if(!readable(image,tp_detect_rva,sizeof(tp_detect_prefix),PF_R|PF_X) ||
+        std::memcmp(at<const void*>(image,tp_detect_rva),tp_detect_prefix,sizeof(tp_detect_prefix))!=0) {
+        event("tp_code_rejected"); return 1;
+    }
+    const long page_size=getpagesize();
+    PatchResult result;
+    if(page_size>0) result=install_fixed_patch(at<void*>(image,tp_detect_rva),reinterpret_cast<std::uintptr_t>(mf_tp_original),
+        tp_detect_prefix,sizeof(tp_detect_prefix),static_cast<std::size_t>(page_size),PatchOps{
+            [](void* page,std::size_t size,int mode)->int {return mprotect(page,size,mode)==0?0:errno;},
+            [](void* code,std::size_t size){__builtin___clear_cache(static_cast<char*>(code),static_cast<char*>(code)+size);}});
+    event(result.installed?"tp_hook_installed":"tp_hook_install_failed",nullptr,result.error);
+    return 1;
+}
 void* worker(void*) {
     event("waiting_game_library");
     const auto started=monotonic_micros();
@@ -164,7 +186,9 @@ void* worker(void*) {
         // Keep the dynamic linker's enumeration lock while validating/installing,
         // so the inspected image cannot unload between range checks and the hook.
         dl_iterate_phdr(inspect_image,&found);
-        if(found) {event("worker_completed",nullptr,0,-1,monotonic_micros()-started);return nullptr;}
+        bool tp_found=false;
+        dl_iterate_phdr(inspect_tp_image,&tp_found);
+        if(found && tp_found) {event("worker_completed",nullptr,0,-1,monotonic_micros()-started);return nullptr;}
         usleep(attempt<1000?10000:100000);
     }
     event("game_library_wait_timeout"); return nullptr;
