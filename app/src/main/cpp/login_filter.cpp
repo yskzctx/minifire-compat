@@ -60,7 +60,7 @@ void raw_extra_params_model(const LuaApi& api, lua_State* state) {
                 const auto end = value.find('"', start);
                 if (end != std::string_view::npos) {
                     std::string rebuilt(value.substr(0, start));
-                    rebuilt += "iPhone 18 Pro";
+                    rebuilt += "iPhone18,1";
                     rebuilt += value.substr(end);
                     api.pushstring(state, "ExtraParams");
                     api.pushstring(state, rebuilt.c_str());
@@ -145,8 +145,8 @@ FilterResult apply_login_filter(const LuaApi& api, lua_State* state, int mode) {
         // The iOS client reports arm64, an iPhone device name and an iOS version.
         // Android values on a request that claims PhoneOs=iOS are an obvious mismatch.
         if (result.message == 1) raw_string(api, state, "CpuArch", "arm64");
-        raw_string(api, state, "DeviceName", "iPhone 18 Pro");
-        raw_string(api, state, "OsVersion", "27.0");
+        raw_string(api, state, "DeviceName", "iPhone18,1");
+        raw_string(api, state, "OsVersion", "27.3.1");
         raw_integer(api, state, "SdkType", 5);
         raw_integer(api, state, "SubChannelID", 0);
         raw_string(api, state, "Language", "zh");
