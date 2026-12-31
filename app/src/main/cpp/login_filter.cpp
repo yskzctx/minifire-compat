@@ -147,6 +147,9 @@ FilterResult apply_login_filter(const LuaApi& api, lua_State* state, int mode) {
         if (result.message == 1) raw_string(api, state, "CpuArch", "arm64");
         raw_string(api, state, "DeviceName", "iPhone 18 Pro");
         raw_string(api, state, "OsVersion", "27.0");
+        raw_integer(api, state, "SdkType", 5);
+        raw_integer(api, state, "SubChannelID", 0);
+        raw_string(api, state, "Language", "zh");
         raw_extra_params_model(api, state);
         result.version_profile = true;
     }
