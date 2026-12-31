@@ -1,5 +1,6 @@
 #include "login_filter.hpp"
 #include <string_view>
+#include <string>
 namespace {
 constexpr int string_type = 4, table_type = 5, number_type = 3;
 double raw_number(const LuaApi& api, lua_State* state, const char* key, bool* missing = nullptr) {
@@ -44,6 +45,31 @@ int raw_version(const LuaApi& api, lua_State* state, const char* key) {
 }
 void raw_string(const LuaApi& api, lua_State* state, const char* key, const char* value) {
     api.pushstring(state, key); api.pushstring(state, value); api.rawset(state, 2);
+}
+void raw_extra_params_model(const LuaApi& api, lua_State* state) {
+    api.pushstring(state, "ExtraParams"); api.rawget(state, 2);
+    if (api.type(state, -1) == string_type) {
+        std::size_t size = 0;
+        const char* text = api.tolstring(state, -1, &size);
+        if (text && size > 0) {
+            const std::string_view value(text, size);
+            const std::string_view marker = "\"model\":\"";
+            const auto pos = value.find(marker);
+            if (pos != std::string_view::npos) {
+                const auto start = pos + marker.size();
+                const auto end = value.find('"', start);
+                if (end != std::string_view::npos) {
+                    std::string rebuilt(value.substr(0, start));
+                    rebuilt += "iPhone";
+                    rebuilt += value.substr(end);
+                    api.pushstring(state, "ExtraParams");
+                    api.pushstring(state, rebuilt.c_str());
+                    api.rawset(state, 2);
+                }
+            }
+        }
+    }
+    api.settop(state, -2);
 }
 bool accepted_login_channel(int channel) {
     // Values come from the official client's eBuildChannel metadata:
@@ -116,6 +142,12 @@ FilterResult apply_login_filter(const LuaApi& api, lua_State* state, int mode) {
         raw_string(api, state, "Version", "1.83.0");
         if (result.message == 1) raw_string(api, state, "VersionName", "1.83.0");
         if (result.package_profile) raw_string(api, state, "PackageName", "com.miniworldroyale.sparkgame");
+        // The iOS client reports arm64, an iPhone device name and an iOS version.
+        // Android values on a request that claims PhoneOs=iOS are an obvious mismatch.
+        if (result.message == 1) raw_string(api, state, "CpuArch", "arm64");
+        raw_string(api, state, "DeviceName", "iPhone");
+        raw_string(api, state, "OsVersion", "17.0");
+        raw_extra_params_model(api, state);
         result.version_profile = true;
     }
     result.applied = true;

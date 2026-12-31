@@ -1,7 +1,7 @@
 """Exercise the production shared filter with real Lua 5.1 and protobuf on host."""
 import ctypes, json, os, subprocess
 from pathlib import Path
-root=Path(__file__).resolve().parents[2];fixture=root.parent/'work/native-host'
+root=Path(__file__).resolve().parents[2];fixture=Path(os.environ.get('MINIFIRE_FIXTURE','E:/aicode/2026-10-05/root-lsp-lsp/work/native-host'))
 gcc=Path('C:/Users/yskzc/tools/mingw64/bin/g++.exe');out=root/'minimal-root/build/compat_test.dll'
 out.parent.mkdir(parents=True,exist_ok=True)
 subprocess.run([str(gcc),'-std=c++17','-shared','-O2','-Wall','-Wextra','-Werror','-static-libgcc','-static-libstdc++','-I'+str(fixture/'lua-5.1.5/src'),str(root/'tests/native_core_adapter.cpp'),str(root/'app/src/main/cpp/login_filter.cpp'),str(root/'app/src/main/cpp/binary_guard.cpp'),'-L'+str(fixture),'-llua51','-o',str(out)],check=True)
