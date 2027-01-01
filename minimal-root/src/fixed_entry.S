@@ -24,4 +24,20 @@ mf_tp_original:
     mov w0, wzr
     ret
 .size mf_tp_original,.-mf_tp_original
+.p2align 4
+.global mf_tp_ischeat_original
+.hidden mf_tp_ischeat_original
+.type mf_tp_ischeat_original,%function
+mf_tp_ischeat_original:
+    mov w0, wzr
+    ret
+.size mf_tp_ischeat_original,.-mf_tp_ischeat_original
+.p2align 4
+.global mf_tp_rcv_original
+.hidden mf_tp_rcv_original
+.type mf_tp_rcv_original,%function
+mf_tp_rcv_original:
+    mov w0, wzr
+    ret
+.size mf_tp_rcv_original,.-mf_tp_rcv_original
 .section .note.GNU-stack,"",%progbits

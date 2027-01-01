@@ -26,11 +26,17 @@ extern "C" {
     __attribute__((visibility("hidden"))) std::uintptr_t mf_encode_resume=0;
     __attribute__((visibility("hidden"))) int mf_encode_original(lua_State*);
     __attribute__((visibility("hidden"))) int mf_tp_original();
+    __attribute__((visibility("hidden"))) int mf_tp_ischeat_original();
+    __attribute__((visibility("hidden"))) int mf_tp_rcv_original();
 }
 namespace {
 constexpr const char* module_dir="/data/adb/modules/minifire_compat_zygisk";
 constexpr std::uintptr_t tp_detect_rva=0x410f04;
 constexpr unsigned char tp_detect_prefix[32]={0xfd,0x7b,0x01,0xa9,0xfd,0x43,0x00,0x91,0xff,0x83,0x1a,0xd1,0x48,0xd0,0x3b,0xd5,0x08,0x15,0x40,0xf9,0xa8,0x83,0x1e,0xf8,0xe0,0x7f,0x00,0xf9,0xe1,0xe7,0x01,0xf9};
+constexpr std::uintptr_t tp_ischeat_rva=0x1cff68;
+constexpr unsigned char tp_ischeat_prefix[32]={0x48,0x1d,0x00,0xb0,0x08,0x61,0x0f,0x91,0x08,0x01,0x40,0xf9,0x88,0x00,0x00,0xb4,0x01,0x25,0x40,0xf9,0x41,0x00,0x00,0xb4,0x20,0x00,0x1f,0xd6,0xe0,0x03,0x1f,0x2a};
+constexpr std::uintptr_t tp_rcv_rva=0x1d0124;
+constexpr unsigned char tp_rcv_prefix[32]={0xfd,0x7b,0xbe,0xa9,0xf3,0x0b,0x00,0xf9,0xfd,0x03,0x00,0x91,0x28,0x1b,0x00,0x90,0xf3,0x03,0x00,0xaa,0x08,0x31,0x45,0xf9,0x08,0x01,0x40,0xf9,0xe8,0x00,0x00,0xb4};
 bool enabled_snapshot=false;
 LuaApi lua{};
 std::atomic<LuaCFunction> encoder{nullptr};
@@ -175,6 +181,18 @@ int inspect_tp_image(dl_phdr_info* image,std::size_t,void* output) {
             [](void* page,std::size_t size,int mode)->int {return mprotect(page,size,mode)==0?0:errno;},
             [](void* code,std::size_t size){__builtin___clear_cache(static_cast<char*>(code),static_cast<char*>(code)+size);}});
     event(result.installed?"tp_hook_installed":"tp_hook_install_failed",nullptr,result.error);
+    PatchResult ischeat_result;
+    if(page_size>0) ischeat_result=install_fixed_patch(at<void*>(image,tp_ischeat_rva),reinterpret_cast<std::uintptr_t>(mf_tp_ischeat_original),
+        tp_ischeat_prefix,sizeof(tp_ischeat_prefix),static_cast<std::size_t>(page_size),PatchOps{
+            [](void* page,std::size_t size,int mode)->int {return mprotect(page,size,mode)==0?0:errno;},
+            [](void* code,std::size_t size){__builtin___clear_cache(static_cast<char*>(code),static_cast<char*>(code)+size);}});
+    event(ischeat_result.installed?"tp_ischeat_hook_installed":"tp_ischeat_hook_install_failed",nullptr,ischeat_result.error);
+    PatchResult rcv_result;
+    if(page_size>0) rcv_result=install_fixed_patch(at<void*>(image,tp_rcv_rva),reinterpret_cast<std::uintptr_t>(mf_tp_rcv_original),
+        tp_rcv_prefix,sizeof(tp_rcv_prefix),static_cast<std::size_t>(page_size),PatchOps{
+            [](void* page,std::size_t size,int mode)->int {return mprotect(page,size,mode)==0?0:errno;},
+            [](void* code,std::size_t size){__builtin___clear_cache(static_cast<char*>(code),static_cast<char*>(code)+size);}});
+    event(rcv_result.installed?"tp_rcv_hook_installed":"tp_rcv_hook_install_failed",nullptr,rcv_result.error);
     return 1;
 }
 void* worker(void*) {
